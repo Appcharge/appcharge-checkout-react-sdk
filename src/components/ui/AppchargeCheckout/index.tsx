@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { enableLiquidGlassFix } from '../../../utils/liquid-glass';
+import { CheckoutSlot } from './checkoutSlot';
+import { useCheckoutLayout } from './useCheckoutLayout';
 import './styles.scss';
 
 export interface Product {
@@ -36,6 +38,8 @@ export enum EFEEvent {
   ORDER_COMPLETED_FAILED = 'appcharge_order_completed_failed',
   CLOSE_CHECKOUT = 'appcharge_close_checkout',
   CHECKOUT_OPENED = 'appcharge_checkout_opened',
+  DIMENSIONS_CHANGED = 'appcharge_checkout_dimensions_changed',
+  OVERLAY_EVENT = 'appcharge_checkout_overlay_changed',
   APPCHARGE_THEME = 'appcharge_theme',
   ON_PAYMENT_INTENT = 'appcharge_on_payment_intent',
   ON_PAYMENT_BUTTON_CLICKED = 'appcharge_on_payment_button_clicked',
@@ -47,7 +51,7 @@ interface FEMessage {
   params: any;
 }
 
-export type Mode = 'mobile-sdk'
+export type Mode = 'mobile-sdk' | 'headless';
 
 export type CheckoutStyle = {
   overlayBackgroundColor?: string;
@@ -69,6 +73,8 @@ export interface AppchargeCheckoutProps {
   onOpen?: () => void;
   onClose?: (params: Partial<EventParams>) => void;
   onInitialLoad?: () => void;
+  /** Inline height in pixels. During 3DS, only the final changed height is reported after close. */
+  onDimensionsChanged?: (params: { height: number }) => void;
   onOrderCreated?: (params: Partial<EventParams>) => void;
   onPaymentButtonClicked?: (params: Partial<EventParams>) => void;
   onPaymentIntent?: (params: Partial<EventParams>) => void;
@@ -90,6 +96,7 @@ function AppchargeCheckout({
   onClose,
   onOpen,
   onInitialLoad,
+  onDimensionsChanged,
   onOrderCreated,
   onPaymentButtonClicked,
   onPaymentIntent,
@@ -99,13 +106,35 @@ function AppchargeCheckout({
   onOrderCompletedFailed,
   onOrderCompletedSuccessfully,
 }: AppchargeCheckoutProps) {
+  const sdkVersion = 'process.env.sdkVersion';
+  const checkoutUrlWithParams = buildURLWithQueryParams(checkoutUrl, {
+    sdkVersion,
+    sourceVersion,
+    locale,
+    playerId,
+    mode,
+    checkoutStyle,
+    customization,
+  });
+  const { frameRef, slotRef, updateHeight, updateOverlay } = useCheckoutLayout(
+    checkoutUrlWithParams,
+    onDimensionsChanged
+  );
 
   useEffect(() => {
-    const eventHandler = (massageEvent: MessageEvent<FEMessage>) => {
-      const checkoutBaseUrl = getCheckoutBaseUrl(checkoutUrl);
-      if (massageEvent.origin !== checkoutBaseUrl) return;
-      const { params, event } = massageEvent.data;
+    const checkoutBaseUrl = getCheckoutBaseUrl(checkoutUrl);
+    const eventHandler = ({ origin, source, data, ports }: MessageEvent<FEMessage>) => {
+      if (origin !== checkoutBaseUrl) return;
+      const { params, event } = data;
       switch (event) {
+        case EFEEvent.DIMENSIONS_CHANGED:
+          if (isFromCheckoutFrame(source, frameRef.current)) updateHeight(params?.height);
+          break;
+        case EFEEvent.OVERLAY_EVENT:
+          if (isFromCheckoutFrame(source, frameRef.current) && params?.reason === '3ds') {
+            updateOverlay(params.active, ports[0]);
+          }
+          break;
         case EFEEvent.ORDER_CREATED:
           onOrderCreated?.(params);
           break;
@@ -146,6 +175,9 @@ function AppchargeCheckout({
     };
   }, [
     checkoutUrl,
+    frameRef,
+    updateHeight,
+    updateOverlay,
     onOrderCreated,
     onPaymentButtonClicked,
     onPaymentIntent,
@@ -161,31 +193,26 @@ function AppchargeCheckout({
   // toolbar (no white band). Reverted on unmount; a hard no-op everywhere else.
   useEffect(() => enableLiquidGlassFix(), []);
 
-  const sdkVersion = 'process.env.sdkVersion';
-  const checkoutUrlWithParams = buildURLWithQueryParams(checkoutUrl, {
-    sdkVersion,
-    sourceVersion,
-    locale,
-    playerId,
-    mode,
-    checkoutStyle,
-    customization,
-  });
-
   return (
-    <iframe
+    <CheckoutSlot
+      frameRef={frameRef}
+      slotRef={mode === 'headless' ? slotRef : undefined}
       src={checkoutUrlWithParams}
       className="iframe"
       title="checkout"
       allow="payment *"
       onLoad={() => onInitialLoad?.()}
-    ></iframe>
+    />
   );
 }
 
 function getCheckoutBaseUrl(checkoutUrl: string) {
   const { origin } = new URL(checkoutUrl);
   return origin;
+}
+
+function isFromCheckoutFrame(source: MessageEvent['source'], frame: HTMLIFrameElement | null): boolean {
+  return source !== null && source === frame?.contentWindow;
 }
 
 interface CheckoutURLQueryParams {
