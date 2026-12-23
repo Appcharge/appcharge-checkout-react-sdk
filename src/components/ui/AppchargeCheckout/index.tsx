@@ -51,7 +51,7 @@ interface FEMessage {
   params: any;
 }
 
-export type Mode = 'mobile-sdk' | 'headless';
+export type Mode = 'headless';
 
 export type CheckoutStyle = {
   overlayBackgroundColor?: string;
@@ -241,7 +241,7 @@ function buildURLWithQueryParams(checkoutUrl: string, params: CheckoutURLQueryPa
   if (params.playerId) {
     url.searchParams.set('player_id', params.playerId);
   }
-  if (params.mode) {
+  if (params.mode === 'headless') {
     url.searchParams.set('mode', params.mode);
   }
   if (params.checkoutStyle?.overlayBackgroundColor) {
