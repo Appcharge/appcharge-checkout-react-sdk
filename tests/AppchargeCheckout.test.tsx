@@ -121,6 +121,39 @@ it('discards a pending height and closes the old overlay when the session change
   expect(next.onDimensionsChanged).toHaveBeenCalledTimes(1);
 });
 
+it('restores the cart on a 3DS iframe reload without applying the old pending height', () => {
+  host.style.overflow = 'auto';
+  const { frame, slot, port, send, open, ready, onDimensionsChanged } = mountHeadless();
+  frame.dispatchEvent(new Event('load'));
+  send(dimensions, { height: 110 });
+  open();
+  ready();
+  send(dimensions, { height: 300 });
+  expect(frame.style.position).toBe('fixed');
+  expect(host.style.overflow).toBe('hidden');
+
+  frame.dispatchEvent(new Event('load'));
+  expect(port.close).toHaveBeenCalledTimes(1);
+  expect(frame.style.position).toBe('static');
+  expect(host.style.overflow).toBe('auto');
+  expect(document.documentElement.style.overflow).toBe('');
+  expect(slot.style.height).toBe('110px');
+  send(dimensions, { height: 140 });
+  expect(slot.style.height).toBe('140px');
+  expect(onDimensionsChanged.mock.calls).toEqual([[{ height: 110 }], [{ height: 140 }]]);
+});
+
+it('keeps an early challenge on first load but ignores late ready after reload', () => {
+  const { frame, port, open, ready } = mountHeadless();
+  open();
+  frame.dispatchEvent(new Event('load'));
+  expect(port.close).not.toHaveBeenCalled();
+  frame.dispatchEvent(new Event('load'));
+  ready();
+  expect(port.close).toHaveBeenCalledTimes(1);
+  expect(frame.style.position).toBe('static');
+});
+
 it('reports a rounded height once per change and resets for a new checkout', () => {
   const { send, onDimensionsChanged } = renderCheckout('headless');
   send(dimensions, { height: 99.5 });

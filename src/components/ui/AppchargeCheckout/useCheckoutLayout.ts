@@ -23,9 +23,24 @@ export function useCheckoutLayout(
   }, [onDimensionsChanged]);
 
   useBrowserLayoutEffect(() => {
-    return () => {
+    const headlessFrame = slotRef.current ? frameRef.current : null;
+    let hasLoaded = false;
+
+    const discardOverlay = () => {
       overlay.current?.close();
       overlay.current = undefined;
+    };
+
+    const handleLoad = () => {
+      // A challenge can start before the iframe's first load event.
+      if (hasLoaded) discardOverlay();
+      hasLoaded = true;
+    };
+
+    headlessFrame?.addEventListener('load', handleLoad);
+    return () => {
+      headlessFrame?.removeEventListener('load', handleLoad);
+      discardOverlay();
       lastInlineHeight.current = undefined;
     };
   }, [src]);
