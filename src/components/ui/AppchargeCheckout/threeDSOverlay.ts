@@ -1,44 +1,21 @@
 type Cleanup = () => void;
 
-const OVERLAY_CONFIRMATION_TIMEOUT_MS = 1500;
-
-export function open3DSOverlay(slot: HTMLElement, frame: HTMLIFrameElement, port: MessagePort) {
+export function open3DSOverlay(slot: HTMLElement, frame: HTMLIFrameElement, port: MessagePort): Cleanup {
   let exitFullscreen: Cleanup | undefined;
-  let confirmationTimeout: number | undefined;
-  let pendingReadyReplies = 0;
 
-  requestReady();
-  return { verifyConnection, close };
-
-  function verifyConnection(onDisconnect: () => void) {
-    confirmationTimeout = window.setTimeout(onDisconnect, OVERLAY_CONFIRMATION_TIMEOUT_MS);
-    requestReady();
-  }
-
-  function requestReady() {
-    pendingReadyReplies++;
-    port.onmessage = handleReady;
-    port.postMessage({ ...measureSlot(slot), prepare: true });
-  }
-
-  function handleReady({ data }: MessageEvent) {
+  // Wait until checkout can pin the payment form before resizing the iframe.
+  port.onmessage = ({ data }) => {
     if (data !== 'ready') return;
-
-    // A reply queued before navigation cannot confirm the post-load request.
-    pendingReadyReplies--;
-    if (pendingReadyReplies > 0) return;
-
     port.onmessage = null;
-    window.clearTimeout(confirmationTimeout);
-    exitFullscreen ??= enterFullscreen(slot, frame, port);
-  }
+    exitFullscreen = enterFullscreen(slot, frame, port);
+  };
+  port.postMessage({ ...measureSlot(slot), prepare: true });
 
-  function close() {
-    window.clearTimeout(confirmationTimeout);
+  return () => {
     port.onmessage = null;
     port.close();
     exitFullscreen?.();
-  }
+  };
 }
 
 function enterFullscreen(slot: HTMLElement, frame: HTMLIFrameElement, port: MessagePort): Cleanup {

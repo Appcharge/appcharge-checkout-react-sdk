@@ -5,7 +5,6 @@ const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLa
 
 interface ActiveOverlay {
   close: () => void;
-  verifyConnection: (onDisconnect: () => void) => void;
   pendingHeight?: number;
 }
 
@@ -25,27 +24,22 @@ export function useCheckoutLayout(
 
   useBrowserLayoutEffect(() => {
     const headlessFrame = slotRef.current ? frameRef.current : null;
-    let isFirstLoad = true;
+    let hasLoaded = false;
 
     const discardOverlay = () => {
       overlay.current?.close();
       overlay.current = undefined;
     };
 
-    const handleFrameLoad = () => {
-      if (isFirstLoad) {
-        isFirstLoad = false;
-        // Hydration may have missed the initial load, so this could already be a reload.
-        overlay.current?.verifyConnection(discardOverlay);
-        return;
-      }
-
-      discardOverlay();
+    const handleLoad = () => {
+      // A challenge can start before the iframe's first load event.
+      if (hasLoaded) discardOverlay();
+      hasLoaded = true;
     };
 
-    headlessFrame?.addEventListener('load', handleFrameLoad);
+    headlessFrame?.addEventListener('load', handleLoad);
     return () => {
-      headlessFrame?.removeEventListener('load', handleFrameLoad);
+      headlessFrame?.removeEventListener('load', handleLoad);
       discardOverlay();
       lastInlineHeight.current = undefined;
     };
@@ -72,7 +66,7 @@ export function useCheckoutLayout(
     if (active === true && port) {
       const pendingHeight = overlay.current?.pendingHeight;
       overlay.current?.close();
-      overlay.current = { ...open3DSOverlay(slot, frame, port), pendingHeight };
+      overlay.current = { close: open3DSOverlay(slot, frame, port), pendingHeight };
       return;
     }
     if (active !== false || !overlay.current) return;
