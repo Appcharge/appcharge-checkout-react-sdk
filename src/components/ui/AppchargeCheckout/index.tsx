@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { enableLiquidGlassFix } from '../../../utils/liquid-glass';
+import { CheckoutRedirect } from './checkoutRedirect';
 import { CheckoutSlot } from './checkoutSlot';
 import { useCheckoutLayout } from './useCheckoutLayout';
 import './styles.scss';
@@ -52,7 +53,7 @@ interface FEMessage {
   params: any;
 }
 
-export type Mode = 'headless';
+export type Mode = 'headless' | 'redirect';
 
 export type CheckoutStyle = {
   overlayBackgroundColor?: string;
@@ -88,14 +89,31 @@ export interface AppchargeCheckoutProps {
   onOrderCompletedSuccessfully?: (params: Partial<EventParams>) => void;
 }
 
-function AppchargeCheckout({
+function AppchargeCheckout(props: AppchargeCheckoutProps) {
+  const { checkoutUrl, playerId, sourceVersion, locale, mode, checkoutStyle, customization } = props;
+  const sdkVersion = 'process.env.sdkVersion';
+  const checkoutUrlWithParams = buildURLWithQueryParams(checkoutUrl, {
+    sdkVersion,
+    sourceVersion,
+    locale,
+    playerId,
+    mode,
+    checkoutStyle,
+    customization,
+  });
+
+  if (mode === 'redirect') return <CheckoutRedirect url={checkoutUrlWithParams} />;
+  return <CheckoutFrame {...props} checkoutUrlWithParams={checkoutUrlWithParams} />;
+}
+
+interface CheckoutFrameProps extends AppchargeCheckoutProps {
+  checkoutUrlWithParams: string;
+}
+
+function CheckoutFrame({
   checkoutUrl,
-  playerId,
-  sourceVersion,
-  locale,
+  checkoutUrlWithParams,
   mode,
-  checkoutStyle,
-  customization,
   onClose,
   onOpen,
   onInitialLoad,
@@ -109,17 +127,7 @@ function AppchargeCheckout({
   onPaymentIntentSuccess,
   onOrderCompletedFailed,
   onOrderCompletedSuccessfully,
-}: AppchargeCheckoutProps) {
-  const sdkVersion = 'process.env.sdkVersion';
-  const checkoutUrlWithParams = buildURLWithQueryParams(checkoutUrl, {
-    sdkVersion,
-    sourceVersion,
-    locale,
-    playerId,
-    mode,
-    checkoutStyle,
-    customization,
-  });
+}: CheckoutFrameProps) {
   const { frameRef, slotRef, updateHeight, updateOverlay } = useCheckoutLayout(
     checkoutUrlWithParams,
     onDimensionsChanged
@@ -251,7 +259,7 @@ function buildURLWithQueryParams(checkoutUrl: string, params: CheckoutURLQueryPa
   if (params.playerId) {
     url.searchParams.set('player_id', params.playerId);
   }
-  if (params.mode === 'headless') {
+  if (params.mode === 'headless' || params.mode === 'redirect') {
     url.searchParams.set('mode', params.mode);
   }
   if (params.checkoutStyle?.overlayBackgroundColor) {
