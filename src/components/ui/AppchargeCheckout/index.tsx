@@ -44,6 +44,7 @@ export enum EFEEvent {
   ON_PAYMENT_INTENT = 'appcharge_on_payment_intent',
   ON_PAYMENT_BUTTON_CLICKED = 'appcharge_on_payment_button_clicked',
   PAYMENT_METHOD_SELECTED = 'appcharge_payment_method_selected',
+  PAYMENT_METHOD_READY = 'appcharge_payment_method_ready',
 }
 
 interface FEMessage {
@@ -73,6 +74,8 @@ export interface AppchargeCheckoutProps {
   onOpen?: () => void;
   onClose?: (params: Partial<EventParams>) => void;
   onInitialLoad?: () => void;
+  /** Headless only. Reports whether the payment method is ready for interaction. */
+  onReady?: (params: { paymentMethodName: string; isAvailable: boolean }) => void;
   /** Inline height in pixels. During 3DS, only the final changed height is reported after close. */
   onDimensionsChanged?: (params: { height: number }) => void;
   onOrderCreated?: (params: Partial<EventParams>) => void;
@@ -96,6 +99,7 @@ function AppchargeCheckout({
   onClose,
   onOpen,
   onInitialLoad,
+  onReady,
   onDimensionsChanged,
   onOrderCreated,
   onPaymentButtonClicked,
@@ -159,6 +163,10 @@ function AppchargeCheckout({
         case EFEEvent.PAYMENT_METHOD_SELECTED:
           onPaymentMethodSelected?.(params);
           break;
+        case EFEEvent.PAYMENT_METHOD_READY:
+          if (mode !== 'headless' || !isFromCheckoutFrame(source, frameRef.current)) return;
+          onReady?.(params);
+          break;
         case EFEEvent.CLOSE_CHECKOUT:
           onClose?.(params);
           break;
@@ -175,9 +183,11 @@ function AppchargeCheckout({
     };
   }, [
     checkoutUrl,
+    mode,
     frameRef,
     updateHeight,
     updateOverlay,
+    onReady,
     onOrderCreated,
     onPaymentButtonClicked,
     onPaymentIntent,
