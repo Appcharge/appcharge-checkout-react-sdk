@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.7.0](https://github.com/Appcharge/appcharge-checkout-react-sdk/compare/v4.6.1...v4.7.0) (2026-12-30)
+
+
+### Features
+
+* add onReady for headless payment methods ([#37](https://github.com/Appcharge/appcharge-checkout-react-sdk/issues/37)) ([6e8cf0a](https://github.com/Appcharge/appcharge-checkout-react-sdk/commit/6e8cf0a65767943f3f848ccba9910d0fc3966dc6))
+* add redirect mode for full-page checkout ([#38](https://github.com/Appcharge/appcharge-checkout-react-sdk/issues/38)) ([adf73b8](https://github.com/Appcharge/appcharge-checkout-react-sdk/commit/adf73b83ca835d6b1cf15963cb9cb0cbc0d38a8d))
+* support headless checkout and full-screen 3DS ([#36](https://github.com/Appcharge/appcharge-checkout-react-sdk/issues/36)) ([52f5a16](https://github.com/Appcharge/appcharge-checkout-react-sdk/commit/52f5a16d22fd4d64b5fb713aeadd37d00ddf8a1e))
+
 ### [4.6.1](https://github.com/Appcharge/appcharge-checkout-react-sdk/compare/v4.6.0...v4.6.1) (2026-10-22)
 
 
